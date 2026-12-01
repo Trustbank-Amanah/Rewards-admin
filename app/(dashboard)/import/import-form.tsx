@@ -5,12 +5,19 @@ import * as XLSX from 'xlsx';
 import { importCashbackBatch, type TrxRow } from './actions';
 import { exportProcessedToPdf, type ProcessedRow } from '@/lib/export-pdf';
 
+interface SkippedRow {
+  trx_no: string;
+  card_no: string;
+  reason: string;
+}
+
 interface ImportSummary {
   transactions_processed: number;
   transactions_skipped: number;
   total_points_allocated: number;
   total_trx_amount: number;
-  errors: Array<{ trx_no: string; reason: string }>;
+  processed: ProcessedRow[];
+  errors: SkippedRow[];
 }
 
 function parseExcelDate(value: unknown): string | null {
