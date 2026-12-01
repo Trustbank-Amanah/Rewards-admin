@@ -1,5 +1,6 @@
 import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import CreateMerchantForm from './create-merchant-form';
 import MerchantsTable from './merchants-table';
 
 export const instant = false;
@@ -10,17 +11,9 @@ export default async function MerchantsPage() {
   const supabase = await createClient();
 
   const { data: merchants, error } = await supabase
-    .from('merchants')
-    .select(`
-      id,
-      business_name,
-      status,
-      created_at,
-      profiles!merchants_profile_id_fkey (
-        full_name,
-        email
-      )
-    `)
+    .from('profiles')
+    .select('id, full_name, cif_number, points_balance, status, created_at, pin_hash')
+    .eq('role', 'merchant')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -34,31 +27,20 @@ export default async function MerchantsPage() {
     );
   }
 
-  const merchantIds = (merchants ?? []).map((m) => m.id);
-  const { data: ledger } = await supabase
-    .from('merchant_ledger')
-    .select('merchant_id, amount, entry_type')
-    .in('merchant_id', merchantIds);
-
-  const balanceMap: Record<string, number> = {};
-  (ledger ?? []).forEach((entry) => {
-    const current = balanceMap[entry.merchant_id] ?? 0;
-    balanceMap[entry.merchant_id] =
-      current + (entry.entry_type === 'credit' ? Number(entry.amount) : -Number(entry.amount));
-  });
-
-  const rows = (merchants ?? []).map((m: any) => ({
+  const rows = (merchants ?? []).map((m) => ({
     id: m.id,
-    business_name: m.business_name,
+    full_name: m.full_name,
+    cif_number: m.cif_number,
+    points_balance: Number(m.points_balance),
     status: m.status,
-    email: m.profiles?.email ?? null,
-    full_name: m.profiles?.full_name ?? null,
-    balance: balanceMap[m.id] ?? 0,
+    has_pin: m.pin_hash !== null,
+    created_at: m.created_at,
   }));
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">Merchants</h1>
+      <CreateMerchantForm />
       <MerchantsTable merchants={rows} />
     </div>
   );

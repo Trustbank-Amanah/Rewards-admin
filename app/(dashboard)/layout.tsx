@@ -8,9 +8,10 @@ export const instant = false;
 
 const navItems = [
   { href: '/dashboard', label: 'Overzicht', icon: '📊' },
-  { href: '/vouchers', label: 'Vouchers', icon: '🎫' },
-  { href: '/merchants', label: 'Merchants', icon: '🏪' },
+  { href: '/customers', label: 'Klanten', icon: '👥' },
+    { href: '/merchants', label: 'Merchants', icon: '🏪' },
   { href: '/import', label: 'Punten importeren', icon: '📥' },
+  { href: '/import-merchants', label: 'Merchant importeren', icon: '🏪' },
   { href: '/redemptions', label: 'Uitbetalingen', icon: '💰' },
 ];
 

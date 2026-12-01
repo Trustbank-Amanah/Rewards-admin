@@ -3,13 +3,42 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
-interface ImportRow {
-  voucher_number: string;
-  points: number;
-  reference: string;
+export interface TrxRow {
+  card_no: string;
+  trx_no: string;
+  trx_amount: number;
+  transmission_date: string | null;
+  status: string;
+  trx_type: string;
 }
 
-export async function importPoints(csvText: string) {
+interface ProcessedRow {
+  trx_no: string;
+  card_no: string;
+  customer_name: string | null;
+  trx_amount: number;
+  points_allocated: number;
+}
+
+interface SkippedRow {
+  trx_no: string;
+  card_no: string;
+  reason: string;
+}
+
+export interface ImportSummary {
+  transactions_processed: number;
+  transactions_skipped: number;
+  total_points_allocated: number;
+  total_trx_amount: number;
+  processed: ProcessedRow[];
+  errors: SkippedRow[];
+}
+
+export async function importCashbackBatch(
+  fileName: string,
+  transactions: TrxRow[]
+) {
   const supabase = await createClient();
 
   const {
@@ -27,93 +56,48 @@ export async function importPoints(csvText: string) {
     return { error: 'Geen admin-rechten' };
   }
 
-  // Parse CSV (simpele parser, verwacht: voucher_number,points,reference)
-  const lines = csvText
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'));
-
-  if (lines.length === 0) {
-    return { error: 'CSV is leeg' };
+  if (transactions.length === 0) {
+    return { error: 'Geen geldige transacties gevonden in het bestand' };
   }
 
-  // Sla header over als die bestaat
-  const firstLine = lines[0].toLowerCase();
-  const dataLines = firstLine.includes('voucher') ? lines.slice(1) : lines;
+  const { data: importRecord, error: importError } = await supabase
+    .from('cashback_imports')
+    .insert({
+      imported_by: user.id,
+      file_name: fileName,
+      transaction_count: 0,
+      total_trx_amount: 0,
+      total_points_allocated: 0,
+      status: 'processing',
+    })
+    .select()
+    .single();
 
-  const rows: ImportRow[] = [];
-  const errors: string[] = [];
-
-  for (let i = 0; i < dataLines.length; i++) {
-    const parts = dataLines[i].split(',').map((p) => p.trim());
-    if (parts.length < 2) {
-      errors.push(`Regel ${i + 2}: te weinig kolommen`);
-      continue;
-    }
-
-    const [voucherNumber, pointsStr, ...rest] = parts;
-    const points = parseFloat(pointsStr);
-    const reference = rest.join(',') || `IMPORT-${Date.now()}`;
-
-    if (!voucherNumber || isNaN(points) || points <= 0) {
-      errors.push(`Regel ${i + 2}: ongeldige data`);
-      continue;
-    }
-
-    rows.push({ voucher_number: voucherNumber, points, reference });
+  if (importError) {
+    return { error: `Kon import-record niet aanmaken: ${importError.message}` };
   }
 
-  if (rows.length === 0) {
-    return { error: 'Geen geldige rijen gevonden', details: errors };
-  }
-
-  // Verwerk elke rij via RPC
-  const results: { voucher: string; success: boolean; message: string }[] = [];
-  let successCount = 0;
-  let totalPoints = 0;
-
-  for (const row of rows) {
-    const { data, error } = await supabase.rpc('import_points', {
-      p_voucher_number: row.voucher_number,
-      p_points: row.points,
-      p_reference: row.reference,
-    });
-
-    if (error) {
-      results.push({ voucher: row.voucher_number, success: false, message: error.message });
-    } else {
-      successCount++;
-      totalPoints += row.points;
-      results.push({ voucher: row.voucher_number, success: true, message: 'OK' });
-    }
-  }
-
-  // Log de import in audit_logs
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    actor_role: 'bank_admin',
-    action: 'points_imported_batch',
-    entity_type: 'import',
-    metadata: {
-      total_rows: rows.length,
-      success_count: successCount,
-      total_points: totalPoints,
-    },
+  const { data, error } = await supabase.rpc('import_cashback_batch', {
+    p_import_id: importRecord.id,
+    p_transactions: transactions,
   });
 
+  if (error) {
+    await supabase
+      .from('cashback_imports')
+      .update({ status: 'failed', error_message: error.message })
+      .eq('id', importRecord.id);
+
+    return { error: error.message };
+  }
+
   revalidatePath('/import');
-  revalidatePath('/vouchers');
   revalidatePath('/dashboard');
+  revalidatePath('/customers');
 
   return {
     success: true,
-    summary: {
-      total: rows.length,
-      success: successCount,
-      failed: rows.length - successCount,
-      totalPoints,
-    },
-    results,
-    parseErrors: errors,
+    summary: data as ImportSummary,
+    importId: importRecord.id,
   };
 }
