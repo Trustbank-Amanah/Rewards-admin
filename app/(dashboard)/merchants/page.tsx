@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import CreateMerchantForm from './create-merchant-form';
 import MerchantsTable from './merchants-table';
+import BulkCreateMerchantsForm from './bulk-create-form';
 
 export const instant = false;
 
@@ -37,11 +38,12 @@ export default async function MerchantsPage() {
     created_at: m.created_at,
   }));
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Merchants</h1>
-      <CreateMerchantForm />
-      <MerchantsTable merchants={rows} />
-    </div>
-  );
+return (
+  <div className="space-y-6">
+    <h1 className="text-2xl font-bold text-slate-900">Merchants</h1>
+    <CreateMerchantForm />
+    <BulkCreateMerchantsForm />
+    <MerchantsTable merchants={rows} />
+  </div>
+);
 }
