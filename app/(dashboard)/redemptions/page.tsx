@@ -1,30 +1,30 @@
+import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import RequestsTable from './requests-table';
+import RedemptionsTable from './redemptions-table';
 
 export const instant = false;
 
+interface BankScan {
+  id: string;
+  reference: string;
+  customer_name: string | null;
+  account_number: string | null;
+  srd_amount: number | null;
+  points_redeemed: number | null;
+  status: string;
+  bank_reference: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+
 export default async function RedemptionsPage() {
+  await connection();
+
   const supabase = await createClient();
 
-  const { data: requests, error } = await supabase
-    .from('redemption_requests')
-    .select(
-      `
-      id,
-      amount,
-      currency,
-      status,
-      submitted_at,
-      reviewed_at,
-      bank_reference,
-      rejection_reason,
-      merchant_id,
-      merchants (
-        business_name
-      )
-    `
-    )
-    .order('submitted_at', { ascending: false });
+  const { data, error } = await supabase.rpc('get_bank_scans', {
+    p_status: null,
+  });
 
   if (error) {
     return (
@@ -37,23 +37,23 @@ export default async function RedemptionsPage() {
     );
   }
 
-  const rows =
-    requests?.map((r: any) => ({
-      id: r.id,
-      merchant_name: r.merchants?.business_name ?? 'Onbekend',
-      amount: Number(r.amount),
-      currency: r.currency,
-      status: r.status,
-      submitted_at: r.submitted_at,
-      reviewed_at: r.reviewed_at,
-      bank_reference: r.bank_reference,
-      rejection_reason: r.rejection_reason,
-    })) ?? [];
+  const scans: BankScan[] = ((data as BankScan[] | null) ?? []).map((s) => ({
+    id: s.id,
+    reference: s.reference,
+    customer_name: s.customer_name,
+    account_number: s.account_number,
+    srd_amount: s.srd_amount !== null ? Number(s.srd_amount) : null,
+    points_redeemed: s.points_redeemed !== null ? Number(s.points_redeemed) : null,
+    status: s.status,
+    bank_reference: s.bank_reference,
+    created_at: s.created_at,
+    paid_at: s.paid_at,
+  }));
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">Uitbetalingen</h1>
-      <RequestsTable requests={rows} />
+      <RedemptionsTable scans={scans} />
     </div>
   );
 }
