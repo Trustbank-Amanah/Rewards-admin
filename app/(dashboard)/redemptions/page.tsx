@@ -9,7 +9,6 @@ interface BankScan {
   reference: string;
   customer_name: string | null;
   account_number: string | null;
-  srd_amount: number | null;
   points_redeemed: number | null;
   status: string;
   bank_reference: string | null;

@@ -68,7 +68,7 @@ export default function RedemptionsTable({ scans }: { scans: BankScan[] }) {
               <tr>
                 <th className="px-4 py-3 font-medium">Referentie</th>
                 <th className="px-4 py-3 font-medium">Klant/Merchant</th>
-                <th className="px-4 py-3 font-medium text-right">SRD Bedrag</th>
+                <th className="px-4 py-3 font-medium text-right">Punten</th>
                 <th className="px-4 py-3 font-medium">Datum</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium"></th>
@@ -96,7 +96,9 @@ export default function RedemptionsTable({ scans }: { scans: BankScan[] }) {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold">
-                      {s.srd_amount !== null ? `SRD ${s.srd_amount.toFixed(2)}` : '—'}
+                      {s.points_redeemed !== null
+                        ? `${s.points_redeemed.toFixed(2)} pt`
+                        : '—'}
                     </td>
                     <td className="px-4 py-3 text-slate-500 text-xs">
                       {new Date(s.created_at).toLocaleString('nl-NL')}
@@ -196,9 +198,11 @@ function ProcessModal({
             <span className="font-medium">{scan.customer_name ?? '—'}</span>
           </p>
           <p>
-            <span className="text-slate-500">Bedrag:</span>{' '}
+            <span className="text-slate-500">Punten:</span>{' '}
             <span className="font-medium">
-              SRD {scan.srd_amount?.toFixed(2) ?? '—'}
+              {scan.points_redeemed !== null
+                ? `${scan.points_redeemed.toFixed(2)} pt`
+                : '—'}
             </span>
           </p>
         </div>
