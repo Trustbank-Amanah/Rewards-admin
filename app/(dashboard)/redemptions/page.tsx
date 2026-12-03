@@ -41,8 +41,8 @@ export default async function RedemptionsPage() {
     reference: s.reference,
     customer_name: s.customer_name,
     account_number: s.account_number,
-    srd_amount: s.srd_amount !== null ? Number(s.srd_amount) : null,
-    points_redeemed: s.points_redeemed !== null ? Number(s.points_redeemed) : null,
+    points_redeemed:
+      s.points_redeemed !== null ? Number(s.points_redeemed) : null,
     status: s.status,
     bank_reference: s.bank_reference,
     created_at: s.created_at,
